@@ -1,0 +1,9 @@
+{
+  "name": "FieldApp",
+  "displayName": "FieldApp",
+  "extra": {
+    "eas": {
+      "projectId": "a7fa5ae5-53f8-4ccf-b91c-89e948d9cc68"
+    }
+  }
+}
