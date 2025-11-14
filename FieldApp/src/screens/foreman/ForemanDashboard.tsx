@@ -410,8 +410,7 @@ import RNFS from 'react-native-fs';
 import Icon from 'react-native-vector-icons/Feather';
 
 // --- CONFIGURATION ---
-const API_BASE_URL = 'https://ce360d9ffb41.ngrok-free.app';
-
+const API_BASE_URL = 'https://9d1c4f8a8632.ngrok-free.app'
 // --- THEME ---
 const theme = {
   colors: {

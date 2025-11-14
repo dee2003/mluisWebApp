@@ -605,7 +605,7 @@ const { width } = Dimensions.get("window");
 const THUMBNAIL_HEIGHT = 150;
 
 // ✅ Replace with your backend ngrok or production URL
-const API_BASE_URL = "https://312688ba0191.ngrok-free.app";
+const API_BASE_URL = "https://9d1c4f8a8632.ngrok-free.app";
 
 // --- TYPE DEFINITIONS ---
 interface TicketImage {
