@@ -1,48 +1,4 @@
 
-//   actionRow: {
-//     flexDirection: 'row',
-//     justifyContent: 'space-between',
-//     alignItems: 'center',
-//     paddingVertical: 12,
-//   },
-//   actionLabel: {
-//     fontFamily: THEME_FONTS.display,
-//     fontSize: 15,
-//     fontWeight: '500',
-//     color: THEME_COLORS.primary,
-//   },
-//   divider: {
-//     height: 1,
-//     backgroundColor: '#F0F0F0',
-//     marginVertical: 0,
-//   },
-
-//   // Empty State
-//   emptyContainer: {
-//     flex: 1,
-//     justifyContent: 'center',
-//     alignItems: 'center',
-//     marginTop: 80,
-//     paddingHorizontal: 24,
-//   },
-//   emptyText: {
-//     fontFamily: THEME_FONTS.display,
-//     fontSize: 18,
-//     fontWeight: '600',
-//     color: THEME_COLORS.subtleLight,
-//     marginTop: 16,
-//     textAlign: 'center'
-//   },
-//   emptySubText: {
-//     fontFamily: THEME_FONTS.display,
-//     fontSize: 15,
-//     color: THEME_COLORS.subtleLight,
-//     marginTop: 8,
-//     textAlign: 'center'
-//   },
-// });
-
-// export default SupervisorDashboard;
 
 
 
@@ -213,7 +169,7 @@ const SupervisorDashboard = () => {
     if (loading && !refreshing) {
         return <View style={styles.centered}><ActivityIndicator size="large" color={THEME_COLORS.primary} /></View>;
     }
-
+const today = new Date().toISOString().split('T')[0]
     return (
         <SafeAreaView style={styles.safeArea}>
             <View style={styles.container}>
@@ -305,7 +261,7 @@ const SupervisorDashboard = () => {
                             
                             <TouchableOpacity
                                 style={styles.actionRow}
-                                onPress={() => navigation.navigate('SupervisorTicketList', { foremanId: item.foreman_id, foremanName: item.foreman_name, date: item.date })}
+                                onPress={() => navigation.navigate('SupervisorTicketList', { foremanId: item.foreman_id, foremanName: item.foreman_name, date: today })}
                                 activeOpacity={0.7}
                             >
                                 <Text style={styles.actionLabel}>

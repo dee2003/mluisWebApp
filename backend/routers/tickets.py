@@ -32,34 +32,54 @@ router = APIRouter(
 # 🔹 2️⃣ Supervisor View: Only Submitted Tickets
 # ==========================================================
 from ..models import SubmissionStatus
+@router.get("/counts")
+def get_ticket_counts(
+    foreman_id: int = Query(...),
+    db: Session = Depends(database.get_db)
+):
+    total = db.query(models.Ticket).filter(models.Ticket.foreman_id == foreman_id).count()
 
+    submitted = db.query(models.Ticket).filter(
+        models.Ticket.foreman_id == foreman_id,
+        models.Ticket.status == "SUBMITTED"
+    ).count()
+
+    pending = db.query(models.Ticket).filter(
+        models.Ticket.foreman_id == foreman_id,
+        models.Ticket.status == "PENDING"
+    ).count()
+
+    return {
+        "total": total,
+        "submitted": submitted,
+        "pending": pending
+    }
 @router.get("/for-supervisor", response_model=List[schemas.TicketSummary])
 def get_tickets_for_supervisor(
+    foreman_id: int = Query(...),
+    date: str = Query(...),
     db: Session = Depends(database.get_db),
-    foreman_id: int = Query(..., description="Foreman user ID"),
-    date: str = Query(..., description="Date to filter tickets (YYYY-MM-DD)")
 ):
     """
-    Supervisors should ONLY see tickets that are already submitted.
+    Supervisor can view only submitted tickets for a specific foreman & date.
     """
+    # Validate date format
     try:
         target_date = date_type.fromisoformat(date)
-    except ValueError:
+    except:
         raise HTTPException(status_code=400, detail="Invalid date format. Use YYYY-MM-DD.")
 
     tickets = (
         db.query(models.Ticket)
         .filter(
             models.Ticket.foreman_id == foreman_id,
-            cast(models.Ticket.created_at, Date) == target_date,
-            models.Ticket.status == SubmissionStatus.SUBMITTED  # ✅ fixed
+cast(models.Ticket.created_at, Date) == target_date, # ⬅️ THIS IS THE FILTER            models.Ticket.status == SubmissionStatus.SUBMITTED
         )
+        .order_by(models.Ticket.created_at.asc())
         .all()
     )
 
-    return [schemas.TicketSummary.from_orm(t) for t in tickets]
-
-
+    return tickets
 
 # ==========================================================
 # 🔹 3️⃣ Project Engineer View: Approved Tickets

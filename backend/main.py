@@ -42,8 +42,16 @@ app.add_middleware(
 app.mount("/storage", StaticFiles(directory="storage"), name="storage")
 TICKETS_DIR = r"C:\Mluis_App\mluis_app\backend\tickets"
 app.mount("/media/tickets", StaticFiles(directory=os.path.abspath(TICKETS_DIR)), name="tickets")
-PDF_TICKETS_DIR = r"C:\timesheet-app-dev\timesheet-app-dev\backend\ticket_pdfs" 
-app.mount("/media/tickets", StaticFiles(directory=os.path.abspath(PDF_TICKETS_DIR)), name="ticket_pdfs")
+
+PDF_TICKETS_DIR = r"C:\timesheet-app-dev\timesheet-app-dev\backend\ticket_pdfs"
+
+app.mount(
+    "/files",
+    StaticFiles(directory=PDF_TICKETS_DIR),
+    name="files"
+)
+
+
 # -------------------------------
 # Logging setup
 # -------------------------------

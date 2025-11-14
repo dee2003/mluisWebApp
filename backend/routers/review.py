@@ -52,12 +52,12 @@ def get_notifications_for_supervisor(db: Session = Depends(get_db)):
             db.query(func.count(models.Ticket.id))
             .filter(
                 models.Ticket.foreman_id == foreman_id,
-                cast(models.Ticket.created_at, Date) == ts_date,
                 models.Ticket.status == "SUBMITTED",
             )
             .scalar()
             or 0
-        )
+)
+
 
         notifications.append(
             schemas.Notification(

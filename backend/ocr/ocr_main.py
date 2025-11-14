@@ -7,7 +7,7 @@ import traceback
 import re
 import io
 from datetime import datetime
-from typing import Dict
+from typing import Dict, List
 from fastapi import Form
 from fastapi import APIRouter, Depends, HTTPException, status, UploadFile, File, BackgroundTasks
 from sqlalchemy.orm import Session
@@ -39,15 +39,14 @@ from ultralytics import YOLO
 YOLO_MODEL_PATH = os.path.join(os.path.dirname(__file__), "best.pt")
 
 # --- File Storage Setup ---
-TICKETS_DIR = r"C:\MluisPayrollApp_New\backend\tickets"
-TEMP_LINES_DIR = r"C:\MluisPayrollApp_New\backend\temp_lines"
-DEBUG_DIR = r"C:\MluisPayrollApp_New\backend\debug_output"
-PDF_TICKETS_DIR = r"C:\MluisPayrollApp_New\backend\ticket_pdfs"
+TICKETS_DIR = r"C:\timesheet-app-dev\timesheet-app-dev\backend\tickets"
+TEMP_LINES_DIR = r"C:\timesheet-app-dev\timesheet-app-dev\backend\ocr\temp_lines"
+DEBUG_DIR = r"C:\timesheet-app-dev\timesheet-app-dev\backend\ocr\debug_output"
+PDF_TICKETS_DIR = r"C:\timesheet-app-dev\timesheet-app-dev\backend\ticket_pdfs"
 os.makedirs(TEMP_LINES_DIR, exist_ok=True)
 os.makedirs(DEBUG_DIR, exist_ok=True)
 os.makedirs(PDF_TICKETS_DIR, exist_ok=True)
 
-# Router setup
 router = APIRouter(prefix="/api/ocr", tags=["OCR"])
 
 # --- AI Model Loading ---
@@ -210,7 +209,7 @@ def get_y_overlap(box1, box2):
 def extract_table_data_yolo(image: Image.Image, debug_dir_path: str):
     print("Running primary table extraction with YOLO (on line-included image)...")
     if yolo_model is None:
-        print("⚠ YOLO model is not loaded. Skipping table detection.")
+        print("⚠️ YOLO model is not loaded. Skipping table detection.")
         return None
     original_image_cv = cv2.cvtColor(np.array(image), cv2.COLOR_RGB2BGR)
     h, w, _ = original_image_cv.shape 
@@ -392,7 +391,7 @@ def crop_and_save_cells(image, all_lines_data, output_dir):
             y1, y2 = max(0, y_min - padding), min(image.shape[0], y_max + padding)
             x1, x2 = max(0, x_min - padding), min(image.shape[1], x_max + padding)
             cell_img = image[y1:y2, x1:x2]
-            cell_path = os.path.join(output_dir, f"row_{i:02d}cell{j:02d}.png")
+            cell_path = os.path.join(output_dir, f"row_{i:02d}_cell_{j:02d}.png")
             if cell_img.size > 0 and cv2.imwrite(cell_path, cell_img):
                 cell_paths_in_row.append(cell_path)
         if cell_paths_in_row:
@@ -491,7 +490,7 @@ def extract_structured_data(raw_text: str) -> dict:
                         if key_re.search(cell):
                             # Key found in this cell.
                             # Check if value is in the SAME cell (but wasn't caught by Step 1)
-                            # We search the part after the key
+                            # We search the part *after* the key
                             search_area = cell[key_re.search(cell).end():]
                             same_cell_value_match = value_re.search(search_area)
                             
@@ -530,7 +529,7 @@ def extract_structured_data(raw_text: str) -> dict:
                                     break # Found it, move to the next field
             
             except Exception as e:
-                print(f"⚠ Error during multi-find search for {field}: {e}")
+                print(f"⚠️ Error during multi-find search for {field}: {e}")
 
     # --- *** STEP 3: (Fallback Path) Find values with NO KEY *** ---
     fallback_patterns = {
@@ -566,7 +565,7 @@ os.makedirs(TICKETS_DIR, exist_ok=True)
 @router.post("/scan")
 async def scan_ticket(
     foreman_id: int = Form(...),
-    file: UploadFile = File(...),
+    files: List[UploadFile] = File(...), # <--- CHANGED: Accepts a list of files
     timesheet_id: int | None = Form(None),
     db: Session = Depends(get_db),
 ):
@@ -575,7 +574,7 @@ async def scan_ticket(
     if not foreman:
         raise HTTPException(status_code=404, detail="Foreman not found")
 
-    # 2. Resolve timesheet (from Target function)
+    # 2. Resolve timesheet (Logic remains the same...)
     timesheet = None
     if timesheet_id:
         timesheet = db.query(models.Timesheet).filter(models.Timesheet.id == timesheet_id).first()
@@ -603,22 +602,18 @@ async def scan_ticket(
     if not timesheet:
         raise HTTPException(status_code=404, detail="No timesheet available for this foreman")
 
-    # --- Start of Merged Logic from Source Function ---
-    
-    # Wrap the single 'file' in a list to use the Source's loop logic
-    files = [file] 
+    # --- REMOVED: files = [file] (We now receive a list directly) --- 
 
-    # --- Get base filename from the first (and only) file ---
+    # --- Get base filename from the first file in the batch ---
     raw_filename = os.path.basename(files[0].filename) if files[0].filename else "scanned_doc"
     first_filename_raw, _ = os.path.splitext(raw_filename)
-
     # --- Sanitize components for filename ---
     # *** REPLACED current_user.username with foreman.username ***
     sane_username = sanitize_filename(foreman.username) 
     sane_filename = sanitize_filename(first_filename_raw)
 
     # --- Clean the filename (remove _page_1, etc.) ---
-    cleaned_sane_filename = re.sub(r'[.-]?(page|p)[.-]?\d+$', '', sane_filename, flags=re.IGNORECASE)
+    cleaned_sane_filename = re.sub(r'[_.-]?(page|p)[_.-]?\d+$', '', sane_filename, flags=re.IGNORECASE)
     
     if not cleaned_sane_filename:
         final_sane_filename = sane_filename
@@ -643,7 +638,7 @@ async def scan_ticket(
         for index, file_item in enumerate(files):
             print(f"--- Processing Page {index + 1} of {len(files)} ---")
             if not file_item.content_type or not file_item.content_type.startswith("image/"):
-                print(f"⚠ Skipping file {file_item.filename} (not an image).")
+                print(f"⚠️ Skipping file {file_item.filename} (not an image).")
                 continue
 
             page_debug_dir = os.path.join(debug_scan_dir, f"page_{index+1}")
@@ -679,7 +674,7 @@ async def scan_ticket(
                 draw.rectangle(table_bbox, fill="white")
                 image_for_contours.save(os.path.join(page_debug_dir, "4_erased_table_from_basic.png"))
             else:
-                print("⚠ No table found via YOLO for this page.")
+                print("⚠️ No table found via YOLO for this page.")
 
             print("Applying line removal to non-table areas...")
             image_for_contours_cleaned = remove_lines(image_for_contours)
@@ -689,7 +684,7 @@ async def scan_ticket(
             image_for_contours_cleaned.save(temp_contour_path, format='PNG')
             
             print("--- Calling extract_lines_data (non-table text) ---")
-            line_result = extract_lines_data(temp_contour_path, f"{internal_unique_id}page{index+1}")
+            line_result = extract_lines_data(temp_contour_path, f"{internal_unique_id}_page_{index+1}")
             print("--- Returned from extract_lines_data ---")
             
             contour_lines = []
@@ -697,9 +692,9 @@ async def scan_ticket(
                 print(f"✅ Contour extraction found {len(line_result['all_lines'])} lines.")
                 contour_lines = line_result["all_lines"]
             elif table_data:
-                 print("⚠ Contour extraction failed, but YOLO found a table.")
+                 print("⚠️ Contour extraction failed, but YOLO found a table.")
             else:
-                print("⚠ No text (table or contour) found on this page.")
+                print("⚠️ No text (table or contour) found on this page.")
                 continue
 
             # --- Combine page data (contours + table) ---
@@ -715,7 +710,7 @@ async def scan_ticket(
                 page_final_data_rows.extend(table_data)
 
             if not page_final_data_rows:
-                print("⚠ Page processing resulted in empty content.")
+                print("⚠️ Page processing resulted in empty content.")
                 continue
 
             all_pages_final_rows.append({"page": index + 1, "rows": page_final_data_rows})
@@ -747,7 +742,11 @@ async def scan_ticket(
             append_images=other_images
         )
         print(f"✅ PDF saved to {pdf_path_local}")
-
+            # ⭐️ --- ADD THIS CHECK --- ⭐️
+        if not os.path.exists(pdf_path_local) or os.path.getsize(pdf_path_local) == 0:
+            print(f"❌ CRITICAL ERROR: PDF file was not created or is empty at {pdf_path_local}")
+            raise HTTPException(status_code=500, detail="Failed to create PDF file from image. The image might be corrupt.")
+    # ⭐️ --- END OF CHECK --- ⭐️
         # --- Combine all text for DB and Structuring ---
         db_text_blob = ""
         json_output_rows = []
@@ -762,7 +761,7 @@ async def scan_ticket(
                 db_text_blob += " | ".join(corrected_row) + "\n"
 
         if not db_text_blob:
-            print("⚠ All pages were blank. Saving ticket with PDF but no text.")
+            print("⚠️ All pages were blank. Saving ticket with PDF but no text.")
             db_text_blob = "No text could be extracted from the document."
 
         print("Extracting structured data from combined text...")
@@ -966,3 +965,6 @@ def update_ticket_text(
 @router.get("/")
 async def root():
     return {"message": "OCR API is running successfully!"}
+
+
+
